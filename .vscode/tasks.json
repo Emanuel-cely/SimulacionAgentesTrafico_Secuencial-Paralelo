@@ -1,0 +1,21 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Compilar con OpenMP",
+            "type": "shell",
+            "command": "g++",
+            "args": [
+                "-O3",            
+                "-fopenmp",        
+                "${file}",         
+                "-o",
+                "${fileDirname}\\${fileBasenameNoExtension}.exe"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            }
+        }
+    ]
+}
