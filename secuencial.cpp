@@ -149,7 +149,6 @@ int main() {
         datos << t << "," << vehiculosDetenidosPorPaso[t] << "," << flujoPorPaso[t] << "\n";
     datos.close();
 
-    // Guardar tiempo para que el paralelo calcule speedup
     ofstream tiempoFile("tiempo_secuencial.txt");
     tiempoFile << fixed << setprecision(6) << tiempo;
     tiempoFile.close();

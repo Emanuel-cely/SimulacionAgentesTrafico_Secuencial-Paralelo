@@ -25,7 +25,6 @@ struct Agente {
 
 int main(int argc, char* argv[]) {
 
-    // --- Leer tiempo secuencial ---
     double tiempoSec = 0.0;
     if (argc > 1) {
         tiempoSec = atof(argv[1]);
@@ -34,7 +33,6 @@ int main(int argc, char* argv[]) {
         if (tf.is_open()) { tf >> tiempoSec; tf.close(); }
     }
 
-    // --- Cargar mapa ---
     vector<string> mapa;
     ifstream f("mapa.txt");
     if (!f.is_open()) { cerr << "Error: No se pudo abrir mapa.txt\n"; return 1; }
@@ -93,25 +91,6 @@ int main(int argc, char* argv[]) {
     vector<int>    vehiculosDetenidosPorPaso(pasos);
     vector<double> flujoPorPaso(pasos);
 
-    // -------------------------------------------------------
-    // ESTRATEGIA: COLORACION POR PARIDAD DE FILA DEL AGENTE
-    // -------------------------------------------------------
-    // Dividimos los agentes en dos grupos segun si su fila
-    // actual es par o impar. En cada subronda, todos los
-    // agentes del mismo grupo se mueven en paralelo sin
-    // conflictos entre si, porque dos agentes en filas de
-    // la misma paridad NO pueden apuntar a la misma celda
-    // destino al mismo tiempo (sus destinos estan en filas
-    // de paridad contraria).
-    //
-    // Esto elimina por completo atomics, critical y deltas.
-    // Solo se necesita una barrera entre las dos subrondas
-    // para garantizar coherencia en cap[].
-    //
-    // Costo: cada paso hace dos barridas sobre los agentes.
-    // Beneficio: cero sincronizacion durante cada barrida.
-    // -------------------------------------------------------
-
     double inicio = omp_get_wtime();
 
     for (int t = 0; t < pasos; t++) {
@@ -119,12 +98,11 @@ int main(int argc, char* argv[]) {
         bool semaforoNS = (t % 20 < 12);
         int movEnPaso = 0, detEnPaso = 0;
 
-        // --- Subronda A: agentes en filas pares ---
         #pragma omp parallel for schedule(static) \
                 reduction(+:movEnPaso, detEnPaso) \
                 num_threads(numThreads)
         for (int i = 0; i < (int)agentes.size(); i++) {
-            if (agentes[i].x % 2 != 0) continue;  // solo filas pares
+            if (agentes[i].x % 2 != 0) continue;  
 
             Agente &a = agentes[i];
             int nx = a.x, ny = a.y;
@@ -152,14 +130,12 @@ int main(int argc, char* argv[]) {
                 detEnPaso++;
             }
         }
-        // Barrera implicita al salir del parallel for
-
-        // --- Subronda B: agentes en filas impares ---
+        
         #pragma omp parallel for schedule(static) \
                 reduction(+:movEnPaso, detEnPaso) \
                 num_threads(numThreads)
         for (int i = 0; i < (int)agentes.size(); i++) {
-            if (agentes[i].x % 2 == 0) continue;  // solo filas impares
+            if (agentes[i].x % 2 == 0) continue;  
 
             Agente &a = agentes[i];
             int nx = a.x, ny = a.y;
@@ -188,8 +164,7 @@ int main(int argc, char* argv[]) {
             }
         }
 
-        // Cambio de direccion en intersecciones (fuera del parallel para evitar RNG compartido)
-        // Se aplica despues de ambas subrondas con un loop ligero
+        
         #pragma omp parallel num_threads(numThreads)
         {
             mt19937 rng((unsigned)(omp_get_thread_num() * 7919 + t * 6271 + 1));
@@ -258,7 +233,6 @@ int main(int argc, char* argv[]) {
     }
     metricas.close();
 
-    // Guardar tiempo paralelo
     ofstream tiempoFile("tiempo_paralelo.txt");
     tiempoFile << fixed << setprecision(6) << tiempoParalelo;
     tiempoFile.close();
